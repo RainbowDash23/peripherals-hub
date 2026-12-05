@@ -4,9 +4,7 @@ import type { DriverChangeDifference } from '../../preload/index.js';
 import { DynamicControl } from '../components/capabilities/DynamicControl.js';
 import {
   Terminal,
-  CheckCircle2,
   AlertTriangle,
-  Layers,
   Save,
   AlertCircle,
   X,
@@ -15,6 +13,7 @@ import {
   RefreshCw,
   Shield,
   Send,
+  CheckCircle2,
 } from 'lucide-react';
 
 interface DeviceViewProps {
@@ -37,6 +36,18 @@ export const DeviceView: React.FC<DeviceViewProps> = ({ device, onOpenInLab }) =
   const [pendingChanges, setPendingChanges] = useState<readonly DriverChangeDifference[]>([]);
   const [isApplying, setIsApplying] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Cerrar modal con Escape para accesibilidad por teclado
+  useEffect(() => {
+    if (!isConfirmOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isApplying) {
+        setIsConfirmOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isConfirmOpen, isApplying]);
 
   const formatTime = (ts: number): string => {
     const d = new Date(ts);
@@ -191,7 +202,7 @@ export const DeviceView: React.FC<DeviceViewProps> = ({ device, onOpenInLab }) =
         const summaryDesc = imported.summary?.description ?? `${imported.keys.length} teclas`;
         setStatusMessage({
           type: 'success',
-          text: `Captura importada con exito -> ${summaryDesc}. Recuerda guardar o aplicar al teclado para confirmar los cambios.`,
+          text: `Captura importada con exito (${summaryDesc}). Recuerda guardar o aplicar al teclado para confirmar los cambios.`,
         });
       }
     } catch (err: unknown) {
@@ -300,401 +311,473 @@ export const DeviceView: React.FC<DeviceViewProps> = ({ device, onOpenInLab }) =
     }
   };
 
-  // Comparar si hay cambios sin guardar
   const hasUnsavedChanges = JSON.stringify(driverValues) !== JSON.stringify(initialValues);
+  const writeArmed = allowHardwareWrite && hasHardwareRead;
+
+  const secondaryBtnClass =
+    'inline-flex items-center gap-1.5 h-8 px-3 rounded-[var(--radius-control)] bg-surface-elevated border border-border-default hover:bg-surface-hover hover:border-border-strong text-text-primary text-xs font-medium transition-colors duration-150 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base';
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto p-6 space-y-6">
-      {/* Cabecera */}
-      <div className="flex items-start justify-between border-b border-border-subtle pb-5">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-mono bg-accent/10 text-accent border border-accent/20">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              Driver activo: {manifest?.id} (v{manifest?.version})
-            </span>
-            <span className="text-xs font-mono text-text-muted">
-              {device.vendorIdHex}:{device.productIdHex}
-            </span>
-            <span className="text-xs font-mono text-text-muted uppercase px-1.5 py-0.2 rounded bg-surface-muted">
-              {manifest?.category}
-            </span>
-          </div>
-          <h1 className="text-xl font-semibold text-text-primary tracking-tight">
-            {manifest?.name ?? device.product ?? 'Periferico'}
-          </h1>
-          <p className="text-xs text-text-secondary mt-1">
-            Endpoint de control: {device.controlPath ? 'Enlazado' : 'No detectado'} (UsagePage: {manifest?.controlInterface.usagePage}, Usage: {manifest?.controlInterface.usage})
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {manifest?.id === 'mad60he' && (
-            <>
-              <button
-                type="button"
-                disabled={!device.controlPath || isReadingHardware || isApplying}
-                onClick={handleReadFromKeyboard}
-                title="Leer configuracion actual directamente del teclado (sin escribir)"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-surface-raised border border-border-default hover:border-accent hover:text-accent text-text-primary text-xs font-mono transition-colors cursor-pointer disabled:opacity-40"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${isReadingHardware ? 'animate-spin text-accent' : ''}`} />
-                {isReadingHardware ? 'Leyendo del teclado...' : 'Leer del teclado'}
-              </button>
-
-              <button
-                type="button"
-                disabled={isReadingHardware || isApplying}
-                onClick={handleImportKeyboardConfig}
-                title="Cargar archivo .mad-keyboard-config exportado del driver web oficial"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-surface-raised border border-border-default hover:border-accent hover:text-accent text-text-primary text-xs font-mono transition-colors cursor-pointer disabled:opacity-40"
-              >
-                <FileUp className="w-3.5 h-3.5" />
-                Importar configuracion del teclado
-              </button>
-            </>
-          )}
-
-          <button
-            type="button"
-            onClick={handleImportCapture}
-            title="Cargar valores de teclas desde una captura JSON"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-surface-raised border border-border-default hover:border-accent hover:text-accent text-text-primary text-xs font-mono transition-colors cursor-pointer"
-          >
-            <FolderOpen className="w-3.5 h-3.5" />
-            Importar Captura
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onOpenInLab()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-surface-raised border border-border-default hover:border-accent hover:text-accent text-text-primary text-xs font-mono transition-colors cursor-pointer"
-          >
-            <Terminal className="w-3.5 h-3.5" />
-            Modo Laboratorio
-          </button>
-
-          {hasUnsavedChanges && (
-            <button
-              type="button"
-              onClick={handleOpenConfirm}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded font-mono text-xs font-medium transition-colors cursor-pointer ${
-                allowHardwareWrite
-                  ? 'bg-amber-400 text-zinc-950 hover:bg-amber-300'
-                  : 'bg-accent text-zinc-950 hover:bg-accent/90'
-              }`}
-            >
-              {allowHardwareWrite ? <Send className="w-3.5 h-3.5" /> : <Save className="w-3.5 h-3.5" />}
-              {allowHardwareWrite
-                ? 'Guardar en hub y escribir al teclado'
-                : 'Guardar solo en hub (sin escribir)'}
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Banner de estado */}
-      {statusMessage && (
-        <div
-          className={`p-3 rounded border text-xs font-mono flex items-center justify-between ${
-            statusMessage.type === 'success'
-              ? 'bg-accent/10 border-accent/30 text-accent'
-              : 'bg-red-500/10 border-red-500/30 text-red-400'
-          }`}
-        >
-          <span>{statusMessage.text}</span>
-          <button
-            type="button"
-            onClick={() => setStatusMessage(null)}
-            className="text-text-muted hover:text-text-primary"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
-
-      {/* Identificacion de Origen de Datos, Estado Persistente y Opcion de Hardware */}
-      <div className="p-3.5 rounded bg-surface-raised border border-border-subtle flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-mono font-medium text-text-primary uppercase tracking-wider">
-              Estado del Perfil:
-            </span>
-            <span
-              className={`px-2 py-0.5 rounded text-xs font-mono font-medium border flex items-center gap-1.5 ${
-                lastSentAt
-                  ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                  : 'bg-surface-muted text-text-secondary border-border-default'
-              }`}
-            >
-              <Shield className="w-3 h-3" />
-              {lastSentAt ? `enviado al teclado a las ${formatTime(lastSentAt)}` : 'solo guardado en el hub'}
-            </span>
-            {driverValues['source'] === 'keyboard' && (
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                Origen: leído del teclado
-                {typeof driverValues['readAt'] === 'number'
-                  ? ` (${formatDateTime(driverValues['readAt'] as number)})`
-                  : ''}
+    <div className="flex flex-col h-full overflow-y-auto">
+      <div className="w-full max-w-[1380px] mx-auto px-6 py-6 space-y-5">
+        {/* Cabecera del dispositivo */}
+        <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-border-subtle">
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-[22px] font-semibold text-text-primary tracking-tight leading-none">
+                {manifest?.name ?? device.product ?? 'Periferico'}
+              </h1>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-accent-soft text-accent-bright border border-accent-border">
+                <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-accent" />
+                Conectado
               </span>
-            )}
-            {driverValues['source'] === 'imported-file' && (
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-sky-500/15 text-sky-300 border border-sky-500/30">
-                Origen: importado de archivo
-                {typeof driverValues['importedAt'] === 'number'
-                  ? ` (${formatDateTime(driverValues['importedAt'] as number)})`
-                  : ''}
-              </span>
-            )}
-            {driverValues['source'] === 'capture' && (
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-surface-base text-text-secondary border border-border-default">
-                Origen: captura JSON
-                {typeof driverValues['importedAt'] === 'number'
-                  ? ` (${formatDateTime(driverValues['importedAt'] as number)})`
-                  : ''}
-              </span>
-            )}
-            {(!driverValues['source'] || driverValues['source'] === 'default') && (
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-surface-base text-text-muted border border-border-subtle">
-                Origen: perfil local del hub
-              </span>
-            )}
-            {hasUnsavedChanges ? (
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                Borrador con cambios pendientes
-              </span>
-            ) : (
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-surface-base text-text-muted border border-border-subtle">
-                Sin cambios pendientes
-              </span>
-            )}
-          </div>
-          <p className="text-xs text-text-secondary leading-relaxed max-w-2xl">
-            {lastSentAt
-              ? `El perfil fue transmitido y verificado por eco en el teclado a las ${formatTime(lastSentAt)}. Las modificaciones posteriores permanecen en borrador hasta volver a guardar o aplicar.`
-              : 'El perfil actual reside exclusivamente en el hub. Ninguna configuracion se envia al teclado sin confirmacion explicita.'}
-            {driverValues['source'] === 'imported-file' && typeof driverValues['importedFileName'] === 'string'
-              ? ` Archivo cargado: ${driverValues['importedFileName']}${
-                  typeof driverValues['protocolVersion'] === 'string'
-                    ? ` (protocolo v${driverValues['protocolVersion']})`
-                    : ''
-                }.`
-              : ''}
-          </p>
-        </div>
-
-        <div className="flex flex-col items-start md:items-end gap-1.5 shrink-0 border-t md:border-t-0 md:border-l border-border-subtle pt-3 md:pt-0 md:pl-4">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={allowHardwareWrite}
-            disabled={!hasHardwareRead || isReadingHardware}
-            onClick={() => {
-              if (!hasHardwareRead) return;
-              setAllowHardwareWrite((prev) => !prev);
-            }}
-            title={
-              hasHardwareRead
-                ? 'Habilitar o deshabilitar el envio real al teclado'
-                : 'Lee primero el estado actual del teclado antes de habilitar escrituras'
-            }
-            className={`inline-flex items-center gap-2.5 px-3 py-1.5 rounded border text-xs font-mono font-medium transition-all select-none ${
-              !hasHardwareRead || isReadingHardware
-                ? 'bg-surface-base border-border-subtle text-zinc-500 opacity-60 cursor-not-allowed'
-                : allowHardwareWrite
-                ? 'bg-amber-500/15 border-amber-500/50 text-amber-300 hover:bg-amber-500/25 cursor-pointer'
-                : 'bg-surface-base border-border-default text-zinc-400 hover:border-border-subtle hover:text-text-secondary cursor-pointer'
-            }`}
-          >
-            <div
-              className={`w-7 h-4 flex items-center rounded-full p-0.5 transition-colors ${
-                allowHardwareWrite && hasHardwareRead ? 'bg-amber-400' : 'bg-zinc-700'
-              }`}
-            >
-              <div
-                className={`bg-zinc-950 w-3 h-3 rounded-full shadow-xs transform transition-transform ${
-                  allowHardwareWrite && hasHardwareRead ? 'translate-x-3' : 'translate-x-0'
-                }`}
-              />
+              {manifest?.category && (
+                <span className="text-xs text-text-muted capitalize">
+                  {manifest.category === 'keyboard' ? 'Teclado' : manifest.category === 'mouse' ? 'Mouse' : manifest.category}
+                </span>
+              )}
             </div>
-            <span>
-              Escritura al teclado:{' '}
-              <strong
-                className={
-                  allowHardwareWrite && hasHardwareRead ? 'text-amber-400 font-bold' : 'text-zinc-300 font-normal'
-                }
-              >
-                {allowHardwareWrite && hasHardwareRead ? 'ACTIVADA' : 'DESACTIVADA'}
-              </strong>
-            </span>
-          </button>
-          {manifest?.id === 'mad60he' && !hasHardwareRead && (
-            <span className="text-[11px] font-mono text-amber-300/90 max-w-xs md:text-right leading-snug">
-              Envio bloqueado: lee primero el teclado con &quot;Leer del teclado&quot; para sincronizar el estado real antes de escribir.
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Capacidades declaradas */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xs font-mono uppercase tracking-wider text-text-muted flex items-center gap-1.5">
-            <Layers className="w-3.5 h-3.5 text-accent" />
-            Capacidades del Dispositivo ({capabilities.length})
-          </h2>
-        </div>
-
-        {capabilities.length === 0 ? (
-          <div className="rounded-lg border border-border-subtle bg-surface-raised p-5 text-center space-y-2">
-            <div className="inline-flex p-2 rounded-full bg-surface-base text-text-muted mb-1">
-              <AlertTriangle className="w-5 h-5 text-text-muted" />
-            </div>
-            <h3 className="text-sm font-medium text-text-primary">Sin capacidades verificadas todavia</h3>
-            <p className="text-xs text-text-secondary max-w-md mx-auto leading-relaxed">
-              El manifest de este driver esta enlazado y listo, pero no tiene capacidades activas. Segun las reglas de seguridad, ninguna funcion se habilita hasta documentar sus paquetes USB en docs/protocol/.
+            <p className="text-xs text-text-secondary flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="font-mono tabular-nums text-text-muted">
+                {device.vendorIdHex}:{device.productIdHex}
+              </span>
+              <span aria-hidden="true" className="text-border-strong">·</span>
+              <span>
+                Driver <span className="font-mono text-text-primary">{manifest?.id}</span> v{manifest?.version}
+              </span>
+              <span aria-hidden="true" className="text-border-strong">·</span>
+              <span>
+                Canal de control: {device.controlPath ? 'enlazado' : 'no detectado'}{' '}
+                <span className="font-mono text-text-muted">
+                  ({manifest?.controlInterface.usagePage}/{manifest?.controlInterface.usage})
+                </span>
+              </span>
             </p>
           </div>
-        ) : (
-          <div className="space-y-4">
-            {capabilities.map((cap) => {
-              const val = driverValues[cap.id] ?? (cap.id === 'analogMatrix' ? driverValues['keys'] : undefined);
-              const savedVal = initialValues[cap.id] ?? (cap.id === 'analogMatrix' ? initialValues['keys'] : undefined);
-              const lastSentVal = lastSentValues[cap.id] ?? (cap.id === 'analogMatrix' ? lastSentValues['keys'] : undefined);
-              return (
-                <div key={cap.id} className={cap.primitive === 'key-matrix' ? 'w-full' : 'max-w-xl'}>
-                  <DynamicControl
-                    capability={cap}
-                    value={val}
-                    savedValue={savedVal}
-                    lastSentValue={lastSentVal}
-                    keyLabels={Array.isArray(driverValues['keyLabels']) ? (driverValues['keyLabels'] as string[]) : null}
-                    disabled={isApplying || isReadingHardware}
-                    onChange={(newVal) => handleValueChange(cap.id, newVal)}
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {manifest?.id === 'mad60he' && (
+              <>
+                <button
+                  type="button"
+                  disabled={!device.controlPath || isReadingHardware || isApplying}
+                  onClick={handleReadFromKeyboard}
+                  title="Leer configuracion actual directamente del teclado (sin escribir)"
+                  className={secondaryBtnClass}
+                >
+                  <RefreshCw
+                    aria-hidden="true"
+                    className={`w-3.5 h-3.5 ${isReadingHardware ? 'animate-spin text-accent-bright' : 'text-text-secondary'}`}
                   />
+                  {isReadingHardware ? 'Leyendo...' : 'Leer del teclado'}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isReadingHardware || isApplying}
+                  onClick={handleImportKeyboardConfig}
+                  title="Cargar archivo .mad-keyboard-config exportado del driver web oficial"
+                  aria-label="Importar configuracion del teclado desde archivo .mad-keyboard-config"
+                  className={secondaryBtnClass}
+                >
+                  <FileUp aria-hidden="true" className="w-3.5 h-3.5 text-text-secondary" />
+                  Importar archivo
+                </button>
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={handleImportCapture}
+              title="Cargar valores de teclas desde una captura JSON"
+              className={secondaryBtnClass}
+            >
+              <FolderOpen aria-hidden="true" className="w-3.5 h-3.5 text-text-secondary" />
+              Importar captura
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenInLab()}
+              className={secondaryBtnClass}
+            >
+              <Terminal aria-hidden="true" className="w-3.5 h-3.5 text-text-secondary" />
+              Laboratorio
+            </button>
+
+            {hasUnsavedChanges && (
+              <button
+                type="button"
+                onClick={handleOpenConfirm}
+                className={`inline-flex items-center gap-1.5 h-8 px-3.5 rounded-[var(--radius-control)] text-xs font-semibold transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base ${
+                  writeArmed
+                    ? 'bg-warning text-zinc-950 hover:bg-warning-bright focus-visible:ring-warning'
+                    : 'bg-accent text-accent-contrast hover:bg-accent-bright focus-visible:ring-accent'
+                }`}
+              >
+                {writeArmed ? (
+                  <Send aria-hidden="true" className="w-3.5 h-3.5" />
+                ) : (
+                  <Save aria-hidden="true" className="w-3.5 h-3.5" />
+                )}
+                {writeArmed ? 'Guardar y escribir al teclado' : 'Guardar en hub'}
+              </button>
+            )}
+          </div>
+        </header>
+
+        {/* Banner de estado */}
+        {statusMessage && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`px-4 py-3 rounded-[var(--radius-panel)] border text-xs flex items-center justify-between gap-3 ${
+              statusMessage.type === 'success'
+                ? 'bg-accent-soft border-accent-border text-accent-bright'
+                : 'bg-danger-soft border-danger-border text-danger-bright'
+            }`}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              {statusMessage.type === 'success' ? (
+                <CheckCircle2 aria-hidden="true" className="w-4 h-4 shrink-0" />
+              ) : (
+                <AlertCircle aria-hidden="true" className="w-4 h-4 shrink-0" />
+              )}
+              <span className="leading-relaxed">{statusMessage.text}</span>
+            </div>
+            <button
+              type="button"
+              aria-label="Cerrar aviso"
+              onClick={() => setStatusMessage(null)}
+              className="p-1 rounded-md text-text-secondary hover:text-text-primary hover:bg-white/5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <X aria-hidden="true" className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Tarjeta de estado del perfil y seguridad de escritura */}
+        <section
+          aria-label="Estado del perfil y control de escritura"
+          className="rounded-[var(--radius-card)] bg-surface-card border border-border-subtle shadow-[var(--shadow-card)] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+        >
+          <div className="space-y-2 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold text-text-primary mr-1">
+                Estado del perfil
+              </span>
+
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border ${
+                  lastSentAt
+                    ? 'bg-accent-soft text-accent-bright border-accent-border'
+                    : 'bg-surface-elevated text-text-secondary border-border-subtle'
+                }`}
+              >
+                <Shield aria-hidden="true" className="w-3 h-3" />
+                {lastSentAt ? `Enviado al teclado (${formatTime(lastSentAt)})` : 'Solo local en el hub'}
+              </span>
+
+              {driverValues['source'] === 'keyboard' && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-accent-soft text-accent-bright border border-accent-border">
+                  <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-accent" />
+                  Leido del teclado
+                  {typeof driverValues['readAt'] === 'number' && (
+                    <span className="font-mono tabular-nums text-[11px] opacity-85">
+                      {formatDateTime(driverValues['readAt'] as number)}
+                    </span>
+                  )}
+                </span>
+              )}
+
+              {driverValues['source'] === 'imported-file' && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-info-soft text-info border border-info-border">
+                  <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-info" />
+                  Importado de archivo
+                  {typeof driverValues['importedAt'] === 'number' && (
+                    <span className="font-mono tabular-nums text-[11px] opacity-85">
+                      {formatDateTime(driverValues['importedAt'] as number)}
+                    </span>
+                  )}
+                </span>
+              )}
+
+              {driverValues['source'] === 'capture' && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-surface-elevated text-text-secondary border border-border-default">
+                  Captura JSON
+                  {typeof driverValues['importedAt'] === 'number' && (
+                    <span className="font-mono tabular-nums text-[11px] text-text-muted">
+                      {formatDateTime(driverValues['importedAt'] as number)}
+                    </span>
+                  )}
+                </span>
+              )}
+
+              {(!driverValues['source'] || driverValues['source'] === 'default') && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs text-text-muted bg-surface-recessed border border-border-subtle">
+                  Perfil local por defecto
+                </span>
+              )}
+
+              {hasUnsavedChanges ? (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-warning-soft text-warning-bright border border-warning-border">
+                  <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-warning" />
+                  Cambios pendientes
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs text-text-muted bg-surface-recessed border border-border-subtle">
+                  Sin cambios pendientes
+                </span>
+              )}
+            </div>
+
+            <p className="text-xs text-text-secondary leading-relaxed max-w-3xl">
+              {lastSentAt
+                ? `Perfil transmitido y verificado por eco en el teclado a las ${formatTime(lastSentAt)}. Las ediciones posteriores se mantienen en borrador hasta guardar o aplicar.`
+                : 'El perfil actual permanece exclusivamente en el hub. Ningun parametro se envia al teclado sin confirmacion explicita.'}
+              {driverValues['source'] === 'imported-file' && typeof driverValues['importedFileName'] === 'string'
+                ? ` Archivo cargado: ${driverValues['importedFileName']}${
+                    typeof driverValues['protocolVersion'] === 'string'
+                      ? ` (protocolo v${driverValues['protocolVersion']})`
+                      : ''
+                  }.`
+                : ''}
+            </p>
+          </div>
+
+          {/* Interruptor de proteccion de escritura */}
+          <div className="flex flex-col items-start lg:items-end gap-1.5 shrink-0">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={writeArmed}
+              disabled={!hasHardwareRead || isReadingHardware}
+              onClick={() => {
+                if (!hasHardwareRead) return;
+                setAllowHardwareWrite((prev) => !prev);
+              }}
+              title={
+                hasHardwareRead
+                  ? 'Habilitar o deshabilitar el envio real al teclado'
+                  : 'Lee primero el estado actual del teclado antes de habilitar escrituras'
+              }
+              className={`inline-flex items-center gap-3 px-3.5 py-2 rounded-[var(--radius-panel)] border text-xs transition-colors duration-150 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-card ${
+                !hasHardwareRead || isReadingHardware
+                  ? 'bg-surface-recessed border-border-subtle text-text-muted opacity-60 cursor-not-allowed'
+                  : writeArmed
+                  ? 'bg-warning-soft border-warning-border text-warning-bright hover:bg-warning/20 cursor-pointer'
+                  : 'bg-surface-recessed border-border-default text-text-secondary hover:bg-surface-hover hover:text-text-primary cursor-pointer'
+              }`}
+            >
+              <span className="font-medium">
+                Escritura al teclado:{' '}
+                <strong className={writeArmed ? 'text-warning-bright font-semibold' : 'text-text-primary font-medium'}>
+                  {writeArmed ? 'Activada' : 'Desactivada'}
+                </strong>
+              </span>
+              <span
+                aria-hidden="true"
+                className={`w-9 h-5 flex items-center rounded-full p-0.5 transition-colors duration-150 ${
+                  writeArmed ? 'bg-warning' : 'bg-surface-muted border border-border-default'
+                }`}
+              >
+                <span
+                  className={`w-3.5 h-3.5 rounded-full shadow-xs transform transition-transform duration-150 ${
+                    writeArmed ? 'translate-x-4 bg-zinc-950' : 'translate-x-0 bg-text-secondary'
+                  }`}
+                />
+              </span>
+            </button>
+
+            {manifest?.id === 'mad60he' && !hasHardwareRead && (
+              <span className="text-[11px] text-warning-bright/90 max-w-xs lg:text-right leading-snug">
+                Envio bloqueado: pulsa &quot;Leer del teclado&quot; para sincronizar el estado real antes de escribir.
+              </span>
+            )}
+          </div>
+        </section>
+
+        {/* Capacidades declaradas */}
+        <section aria-label="Capacidades del dispositivo" className="space-y-3">
+          {capabilities.length === 0 ? (
+            <div className="rounded-[var(--radius-card)] border border-border-subtle bg-surface-card p-8 text-center space-y-2.5">
+              <div className="inline-flex w-10 h-10 items-center justify-center rounded-xl bg-surface-elevated border border-border-subtle text-text-muted">
+                <AlertTriangle aria-hidden="true" className="w-5 h-5" />
+              </div>
+              <h2 className="text-sm font-semibold text-text-primary">Sin capacidades verificadas todavia</h2>
+              <p className="text-xs text-text-secondary max-w-md mx-auto leading-relaxed">
+                El manifest de este driver esta enlazado y listo, pero no tiene capacidades activas. Por seguridad de hardware, ninguna funcion se habilita hasta documentar sus paquetes USB en{' '}
+                <code className="font-mono text-text-primary">docs/protocol/</code>.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {capabilities.map((cap) => {
+                const val = driverValues[cap.id] ?? (cap.id === 'analogMatrix' ? driverValues['keys'] : undefined);
+                const savedVal = initialValues[cap.id] ?? (cap.id === 'analogMatrix' ? initialValues['keys'] : undefined);
+                const lastSentVal = lastSentValues[cap.id] ?? (cap.id === 'analogMatrix' ? lastSentValues['keys'] : undefined);
+                return (
+                  <div key={cap.id} className={cap.primitive === 'key-matrix' ? 'w-full' : 'max-w-2xl'}>
+                    <DynamicControl
+                      capability={cap}
+                      value={val}
+                      savedValue={savedVal}
+                      lastSentValue={lastSentVal}
+                      keyLabels={Array.isArray(driverValues['keyLabels']) ? (driverValues['keyLabels'] as string[]) : null}
+                      disabled={isApplying || isReadingHardware}
+                      onChange={(newVal) => handleValueChange(cap.id, newVal)}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Resumen de Endpoints del Dispositivo */}
+        <section
+          aria-label="Endpoints USB detectados"
+          className="rounded-[var(--radius-card)] bg-surface-card border border-border-subtle shadow-[var(--shadow-card)] overflow-hidden"
+        >
+          <div className="px-5 py-3.5 border-b border-border-subtle flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-text-primary">Endpoints USB detectados</h2>
+            <span className="text-xs font-mono tabular-nums text-text-muted">
+              {device.endpoints.length} {device.endpoints.length === 1 ? 'interfaz' : 'interfaces'}
+            </span>
+          </div>
+          <div className="divide-y divide-border-subtle">
+            {device.endpoints.map((ep, idx) => {
+              const isControl = ep.path === device.controlPath;
+              return (
+                <div
+                  key={`${ep.path}-${idx}`}
+                  className={`px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs ${
+                    isControl ? 'bg-accent-subtle' : ''
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="font-medium text-text-primary">
+                      Interfaz <span className="font-mono tabular-nums">{ep.interface}</span>
+                    </span>
+                    {isControl && (
+                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-accent-soft text-accent-bright border border-accent-border">
+                        <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-accent" />
+                        Canal de control
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-4 font-mono tabular-nums text-text-secondary">
+                    <span>
+                      <span className="text-text-muted">UsagePage:</span> {ep.usagePageHex ?? 'N/A'}
+                    </span>
+                    <span>
+                      <span className="text-text-muted">Usage:</span> {ep.usageHex ?? 'N/A'}
+                    </span>
+                  </div>
                 </div>
               );
             })}
           </div>
-        )}
-      </div>
-
-      {/* Resumen de Endpoints del Dispositivo */}
-      <div className="space-y-2 pt-4 border-t border-border-subtle">
-        <h3 className="text-xs font-mono uppercase tracking-wider text-text-muted">
-          Endpoints USB Detectados ({device.endpoints.length})
-        </h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs font-mono">
-          {device.endpoints.map((ep, idx) => {
-            const isControl = ep.path === device.controlPath;
-            return (
-              <div
-                key={`${ep.path}-${idx}`}
-                className={`p-2.5 rounded border ${
-                  isControl ? 'border-accent/40 bg-accent/5' : 'border-border-subtle bg-surface-raised'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-text-muted">Interface {ep.interface}</span>
-                  {isControl && (
-                    <span className="text-[10px] text-accent uppercase font-bold tracking-wider">
-                      Canal de Control (UP 0xFF60, Usage 0x61)
-                    </span>
-                  )}
-                </div>
-                <div className="text-text-secondary text-[11px]">
-                  UP: {ep.usagePageHex ?? 'N/A'} | Usage: {ep.usageHex ?? 'N/A'}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        </section>
       </div>
 
       {/* Modal de Confirmacion y Diferencias */}
       {isConfirmOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="w-full max-w-2xl rounded-lg bg-surface-raised border border-border-default shadow-xl flex flex-col max-h-[85vh] overflow-hidden">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-apply-title"
+        >
+          <div className="w-full max-w-2xl rounded-2xl bg-surface-card border border-border-default shadow-[var(--shadow-modal)] flex flex-col max-h-[85vh] overflow-hidden">
             {/* Cabecera del Modal */}
-            <div className="flex items-center justify-between border-b border-border-subtle p-4">
-              <h3 className="text-sm font-semibold text-text-primary font-mono">
-                Confirmacion de Aplicacion de Perfil
+            <div className="flex items-center justify-between border-b border-border-subtle px-5 py-4">
+              <h3 id="confirm-apply-title" className="text-sm font-semibold text-text-primary">
+                Confirmacion de aplicacion de perfil
               </h3>
               <button
                 type="button"
+                aria-label="Cerrar ventana de confirmacion"
                 onClick={() => setIsConfirmOpen(false)}
-                className="text-text-muted hover:text-text-primary"
+                className="p-1 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-hover transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
-                <X className="w-4 h-4" />
+                <X aria-hidden="true" className="w-4 h-4" />
               </button>
             </div>
 
             {/* Cuerpo del Modal */}
-            <div className="p-4 space-y-4 overflow-y-auto">
+            <div className="p-5 space-y-4 overflow-y-auto">
               {/* Aviso critico obligatorio */}
-              <div className="p-3.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-mono flex items-start gap-3">
-                <AlertCircle className="w-5 h-5 shrink-0 text-amber-400 mt-0.5" />
+              <div className="p-3.5 rounded-[var(--radius-panel)] bg-warning-soft border border-warning-border text-warning-bright text-xs flex items-start gap-3">
+                <AlertCircle aria-hidden="true" className="w-4 h-4 shrink-0 mt-0.5" />
                 <div className="space-y-1">
-                  <strong className="font-semibold block">Aviso importante previo a aplicar:</strong>
-                  <p className="text-amber-200/90 leading-relaxed">
-                    Cierra por completo la pestana del driver web oficial antes de continuar. Tener ambas aplicaciones activas en paralelo causa interferencias criticas en la recepcion de paquetes de eco del teclado.
+                  <strong className="font-semibold block">Aviso importante previo a aplicar</strong>
+                  <p className="text-text-secondary leading-relaxed">
+                    Cierra por completo la pestana del driver web oficial antes de continuar. Tener ambas aplicaciones activas en paralelo causa interferencias en la recepcion de paquetes de eco del teclado.
                   </p>
                 </div>
               </div>
 
               {/* Modo de seguridad de hardware */}
               <div
-                className={`p-3 rounded border text-xs font-mono leading-relaxed flex items-start gap-2.5 ${
-                  allowHardwareWrite
-                    ? 'bg-amber-500/10 border-amber-500/40 text-amber-300'
-                    : 'bg-surface-base border-border-subtle text-text-secondary'
+                className={`p-3.5 rounded-[var(--radius-panel)] border text-xs leading-relaxed flex items-start gap-2.5 ${
+                  writeArmed
+                    ? 'bg-warning-soft border-warning-border text-warning-bright'
+                    : 'bg-surface-recessed border-border-subtle text-text-secondary'
                 }`}
               >
-                {allowHardwareWrite ? (
-                  <Send className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
+                {writeArmed ? (
+                  <Send aria-hidden="true" className="w-4 h-4 shrink-0 mt-0.5" />
                 ) : (
-                  <Shield className="w-4 h-4 shrink-0 text-accent mt-0.5" />
+                  <Shield aria-hidden="true" className="w-4 h-4 shrink-0 text-accent-bright mt-0.5" />
                 )}
                 <div>
-                  {allowHardwareWrite ? (
+                  {writeArmed ? (
                     <span>
-                      Modo envio real activo: Los paquetes seran transmitidos secuencialmente al teclado fisico (33 bytes con report ID 0 via write()) y validados contra el eco devuelto de 32 bytes. Si un eco falla o vence el tiempo limite, abortara inmediatamente sin reintentos.
+                      Modo envio real activo: los paquetes seran transmitidos secuencialmente al teclado fisico (33 bytes con report ID 0 via write()) y validados contra el eco devuelto de 32 bytes. Si un eco falla o vence el tiempo limite, abortara inmediatamente sin reintentos.
                     </span>
                   ) : (
                     <span>
-                      Modo seguro activo: Los cambios seran validados y guardados en el perfil local sin emitir paquetes fisicos al teclado.
+                      Modo seguro activo: los cambios seran validados y guardados en el perfil local sin emitir paquetes fisicos al teclado.
                     </span>
                   )}
                 </div>
               </div>
 
               {/* Lista de cambios detectados */}
-              <div>
-                <h4 className="text-xs font-mono uppercase text-text-muted mb-2">
-                  Diferencias Detectadas ({pendingChanges.length})
-                </h4>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-medium uppercase tracking-wider text-text-muted">
+                    Diferencias detectadas
+                  </h4>
+                  <span className="text-xs font-mono tabular-nums text-text-secondary">
+                    {pendingChanges.length}
+                  </span>
+                </div>
 
                 {pendingChanges.length === 0 ? (
-                  <p className="text-xs font-mono text-text-muted italic p-3 bg-surface-base rounded border border-border-subtle">
+                  <p className="text-xs text-text-muted p-3.5 bg-surface-recessed rounded-[var(--radius-panel)] border border-border-subtle">
                     No se detectaron diferencias con respecto al perfil guardado actual.
                   </p>
                 ) : (
-                  <div className="max-h-60 overflow-y-auto rounded border border-border-subtle bg-surface-base divide-y divide-border-subtle">
+                  <div className="max-h-60 overflow-y-auto rounded-[var(--radius-panel)] border border-border-subtle bg-surface-recessed divide-y divide-border-subtle">
                     {pendingChanges.map((change, idx) => (
-                      <div key={idx} className="flex items-center justify-between p-2.5 text-xs font-mono">
+                      <div key={idx} className="flex items-center justify-between px-3.5 py-2.5 text-xs gap-3">
                         <span className="text-text-primary">
-                          <strong className="text-accent">{change.label}</strong> (idx {change.index}): {change.field}
+                          <strong className="text-accent-bright font-semibold">{change.label}</strong>{' '}
+                          <span className="font-mono text-text-muted text-[11px]">(idx {change.index})</span>
+                          <span className="text-text-secondary"> · {change.field}</span>
                         </span>
-                        <div className="flex items-center gap-2 tabular-nums">
-                          <span className="text-red-400 line-through">
+                        <div className="flex items-center gap-2 font-mono tabular-nums shrink-0">
+                          <span className="text-danger-bright line-through">
                             {change.field.includes('Actuacion') || change.field.includes('Pulsar') || change.field.includes('Rearme')
-                              ? `${(change.previous / 100).toFixed(2)}mm`
+                              ? `${(change.previous / 100).toFixed(2)} mm`
                               : change.previous}
                           </span>
-                          <span className="text-text-muted">→</span>
-                          <span className="text-accent font-bold">
+                          <span className="text-text-muted">-&gt;</span>
+                          <span className="text-accent-bright font-semibold">
                             {change.field.includes('Actuacion') || change.field.includes('Pulsar') || change.field.includes('Rearme')
-                              ? `${(change.next / 100).toFixed(2)}mm`
+                              ? `${(change.next / 100).toFixed(2)} mm`
                               : change.next}
                           </span>
                         </div>
@@ -706,11 +789,11 @@ export const DeviceView: React.FC<DeviceViewProps> = ({ device, onOpenInLab }) =
             </div>
 
             {/* Pie del Modal */}
-            <div className="flex items-center justify-end gap-2 border-t border-border-subtle p-4 bg-surface-base">
+            <div className="flex items-center justify-end gap-2.5 border-t border-border-subtle px-5 py-3.5 bg-surface-recessed">
               <button
                 type="button"
                 onClick={() => setIsConfirmOpen(false)}
-                className="px-3 py-1.5 rounded bg-surface-raised border border-border-default hover:border-border-subtle text-text-secondary text-xs font-mono transition-colors cursor-pointer"
+                className={secondaryBtnClass}
               >
                 Cancelar
               </button>
@@ -718,17 +801,17 @@ export const DeviceView: React.FC<DeviceViewProps> = ({ device, onOpenInLab }) =
                 type="button"
                 disabled={isApplying || pendingChanges.length === 0}
                 onClick={handleConfirmApply}
-                className={`px-4 py-1.5 rounded text-xs font-mono font-medium transition-colors cursor-pointer disabled:opacity-40 ${
-                  allowHardwareWrite
-                    ? 'bg-amber-400 text-zinc-950 hover:bg-amber-300'
-                    : 'bg-accent text-zinc-950 hover:bg-accent/90'
+                className={`h-8 px-4 rounded-[var(--radius-control)] text-xs font-semibold transition-colors duration-150 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-recessed ${
+                  writeArmed
+                    ? 'bg-warning text-zinc-950 hover:bg-warning-bright focus-visible:ring-warning'
+                    : 'bg-accent text-accent-contrast hover:bg-accent-bright focus-visible:ring-accent'
                 }`}
               >
                 {isApplying
                   ? 'Procesando...'
-                  : allowHardwareWrite
-                  ? 'Confirmar: Guardar en hub y escribir al teclado'
-                  : 'Confirmar: Guardar solo en hub (sin escribir)'}
+                  : writeArmed
+                  ? 'Confirmar y escribir al teclado'
+                  : 'Confirmar y guardar en hub'}
               </button>
             </div>
           </div>
