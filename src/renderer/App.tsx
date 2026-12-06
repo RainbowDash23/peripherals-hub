@@ -79,7 +79,7 @@ export const App: React.FC = () => {
       {/* Barra Lateral (Rail de navegacion) */}
       <aside
         aria-label="Navegacion de perifericos"
-        className="w-64 shrink-0 bg-surface-rail border-r border-border-subtle flex flex-col justify-between"
+        className="w-56 xl:w-64 shrink-0 bg-surface-rail border-r border-border-subtle flex flex-col justify-between"
       >
         <div className="flex flex-col flex-1 min-h-0 overflow-y-auto">
           {/* Marca del Hub */}

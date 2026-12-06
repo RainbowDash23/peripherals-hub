@@ -294,7 +294,7 @@ export const KeyMatrixControl: React.FC<KeyMatrixControlProps> = ({
               type="button"
               aria-pressed={viewMode === 'actuation'}
               onClick={() => setViewMode('actuation')}
-              className={`px-3 py-1 rounded-[var(--radius-control)] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+              className={`px-3 py-1 rounded-[var(--radius-control)] whitespace-nowrap transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                 viewMode === 'actuation'
                   ? 'bg-accent-soft text-accent-bright border border-accent-border font-medium'
                   : 'text-text-secondary hover:text-text-primary border border-transparent'
@@ -306,7 +306,7 @@ export const KeyMatrixControl: React.FC<KeyMatrixControlProps> = ({
               type="button"
               aria-pressed={viewMode === 'rapidTrigger'}
               onClick={() => setViewMode('rapidTrigger')}
-              className={`px-3 py-1 rounded-[var(--radius-control)] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+              className={`px-3 py-1 rounded-[var(--radius-control)] whitespace-nowrap transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                 viewMode === 'rapidTrigger'
                   ? 'bg-accent-soft text-accent-bright border border-accent-border font-medium'
                   : 'text-text-secondary hover:text-text-primary border border-transparent'
@@ -323,7 +323,7 @@ export const KeyMatrixControl: React.FC<KeyMatrixControlProps> = ({
               type="button"
               disabled={disabled}
               onClick={selectAll}
-              className="h-8 px-3 rounded-[var(--radius-control)] bg-surface-elevated border border-border-default hover:bg-surface-hover hover:border-border-strong text-xs font-medium text-text-primary transition-colors duration-150 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="h-8 px-3 rounded-[var(--radius-control)] bg-surface-elevated border border-border-default hover:bg-surface-hover hover:border-border-strong text-xs font-medium text-text-primary whitespace-nowrap transition-colors duration-150 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               Seleccionar todas
             </button>
@@ -331,7 +331,7 @@ export const KeyMatrixControl: React.FC<KeyMatrixControlProps> = ({
               type="button"
               disabled={disabled || noSelection}
               onClick={clearSelection}
-              className="h-8 px-3 rounded-[var(--radius-control)] bg-surface-recessed border border-border-subtle hover:bg-surface-hover hover:border-border-default text-xs font-medium text-text-secondary hover:text-text-primary transition-colors duration-150 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="h-8 px-3 rounded-[var(--radius-control)] bg-surface-recessed border border-border-subtle hover:bg-surface-hover hover:border-border-default text-xs font-medium text-text-secondary hover:text-text-primary whitespace-nowrap transition-colors duration-150 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               Limpiar
             </button>
@@ -372,7 +372,7 @@ export const KeyMatrixControl: React.FC<KeyMatrixControlProps> = ({
       {/* Bandeja de Matriz 5 x 14 */}
       <div className="rounded-[var(--radius-panel)] bg-surface-recessed border border-border-subtle p-3 overflow-x-auto">
         <div
-          className="grid gap-1.5 min-w-[880px]"
+          className="grid gap-1.5 min-w-[940px]"
           style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
         >
           {Array.from({ length: totalKeys }, (_, idx) => {
@@ -482,7 +482,7 @@ export const KeyMatrixControl: React.FC<KeyMatrixControlProps> = ({
                     </span>
 
                     <span
-                      className={`px-1.5 rounded-full text-[8px] border leading-tight ${
+                      className={`px-1 rounded-full text-[8px] whitespace-nowrap border leading-tight ${
                         isRtOn
                           ? viewMode === 'rapidTrigger'
                             ? 'bg-accent-soft text-accent-bright border-accent font-semibold'
@@ -519,7 +519,7 @@ export const KeyMatrixControl: React.FC<KeyMatrixControlProps> = ({
       {/* Panel de Edicion por Lote para Teclas Seleccionadas */}
       <div
         aria-disabled={panelDisabled}
-        className={`rounded-[var(--radius-panel)] border border-border-subtle bg-surface-recessed p-4 space-y-3.5 transition-opacity ${
+        className={`@container rounded-[var(--radius-panel)] border border-border-subtle bg-surface-recessed p-4 space-y-3.5 transition-opacity ${
           noSelection ? 'opacity-85' : ''
         }`}
       >
@@ -555,7 +555,7 @@ export const KeyMatrixControl: React.FC<KeyMatrixControlProps> = ({
           </p>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 @lg:grid-cols-2 @4xl:grid-cols-4 gap-3">
           {fields.map((f) => {
             const fieldState: BatchFieldState = batchState[f.id] ?? { kind: 'empty' };
 

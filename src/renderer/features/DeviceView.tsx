@@ -315,13 +315,13 @@ export const DeviceView: React.FC<DeviceViewProps> = ({ device, onOpenInLab }) =
   const writeArmed = allowHardwareWrite && hasHardwareRead;
 
   const secondaryBtnClass =
-    'inline-flex items-center gap-1.5 h-8 px-3 rounded-[var(--radius-control)] bg-surface-elevated border border-border-default hover:bg-surface-hover hover:border-border-strong text-text-primary text-xs font-medium transition-colors duration-150 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base';
+    'inline-flex items-center gap-1.5 h-8 px-3 rounded-[var(--radius-control)] bg-surface-elevated border border-border-default hover:bg-surface-hover hover:border-border-strong text-text-primary text-xs font-medium whitespace-nowrap transition-colors duration-150 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base';
 
   return (
     <div className="flex flex-col h-full overflow-y-auto">
-      <div className="w-full max-w-[1380px] mx-auto px-6 py-6 space-y-5">
+      <div className="w-full max-w-[1380px] mx-auto px-5 xl:px-6 py-5 xl:py-6 space-y-5">
         {/* Cabecera del dispositivo */}
-        <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-border-subtle">
+        <header className="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 pb-4 border-b border-border-subtle">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="text-[22px] font-semibold text-text-primary tracking-tight leading-none">
@@ -381,7 +381,7 @@ export const DeviceView: React.FC<DeviceViewProps> = ({ device, onOpenInLab }) =
                   className={secondaryBtnClass}
                 >
                   <FileUp aria-hidden="true" className="w-3.5 h-3.5 text-text-secondary" />
-                  Importar archivo
+                  Importar config web
                 </button>
               </>
             )}
@@ -420,7 +420,7 @@ export const DeviceView: React.FC<DeviceViewProps> = ({ device, onOpenInLab }) =
                 ) : (
                   <Save aria-hidden="true" className="w-3.5 h-3.5" />
                 )}
-                {writeArmed ? 'Guardar y escribir al teclado' : 'Guardar en hub'}
+                {writeArmed ? 'Guardar y escribir al dispositivo' : 'Guardar en hub'}
               </button>
             )}
           </div>
@@ -459,7 +459,7 @@ export const DeviceView: React.FC<DeviceViewProps> = ({ device, onOpenInLab }) =
         {/* Tarjeta de estado del perfil y seguridad de escritura */}
         <section
           aria-label="Estado del perfil y control de escritura"
-          className="rounded-[var(--radius-card)] bg-surface-card border border-border-subtle shadow-[var(--shadow-card)] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+          className="rounded-[var(--radius-card)] bg-surface-card border border-border-subtle shadow-[var(--shadow-card)] p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4"
         >
           <div className="space-y-2 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -475,7 +475,7 @@ export const DeviceView: React.FC<DeviceViewProps> = ({ device, onOpenInLab }) =
                 }`}
               >
                 <Shield aria-hidden="true" className="w-3 h-3" />
-                {lastSentAt ? `Enviado al teclado (${formatTime(lastSentAt)})` : 'Solo local en el hub'}
+                {lastSentAt ? `Enviado al dispositivo (${formatTime(lastSentAt)})` : 'Solo local en el hub'}
               </span>
 
               {driverValues['source'] === 'keyboard' && (
@@ -533,8 +533,8 @@ export const DeviceView: React.FC<DeviceViewProps> = ({ device, onOpenInLab }) =
 
             <p className="text-xs text-text-secondary leading-relaxed max-w-3xl">
               {lastSentAt
-                ? `Perfil transmitido y verificado por eco en el teclado a las ${formatTime(lastSentAt)}. Las ediciones posteriores se mantienen en borrador hasta guardar o aplicar.`
-                : 'El perfil actual permanece exclusivamente en el hub. Ningun parametro se envia al teclado sin confirmacion explicita.'}
+                ? `Perfil transmitido y verificado por eco en el dispositivo a las ${formatTime(lastSentAt)}. Las ediciones posteriores se mantienen en borrador hasta guardar o aplicar.`
+                : 'El perfil actual permanece exclusivamente en el hub. Ningun parametro se envia al dispositivo sin confirmacion explicita.'}
               {driverValues['source'] === 'imported-file' && typeof driverValues['importedFileName'] === 'string'
                 ? ` Archivo cargado: ${driverValues['importedFileName']}${
                     typeof driverValues['protocolVersion'] === 'string'
@@ -545,56 +545,58 @@ export const DeviceView: React.FC<DeviceViewProps> = ({ device, onOpenInLab }) =
             </p>
           </div>
 
-          {/* Interruptor de proteccion de escritura */}
-          <div className="flex flex-col items-start lg:items-end gap-1.5 shrink-0">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={writeArmed}
-              disabled={!hasHardwareRead || isReadingHardware}
-              onClick={() => {
-                if (!hasHardwareRead) return;
-                setAllowHardwareWrite((prev) => !prev);
-              }}
-              title={
-                hasHardwareRead
-                  ? 'Habilitar o deshabilitar el envio real al teclado'
-                  : 'Lee primero el estado actual del teclado antes de habilitar escrituras'
-              }
-              className={`inline-flex items-center gap-3 px-3.5 py-2 rounded-[var(--radius-panel)] border text-xs transition-colors duration-150 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-card ${
-                !hasHardwareRead || isReadingHardware
-                  ? 'bg-surface-recessed border-border-subtle text-text-muted opacity-60 cursor-not-allowed'
-                  : writeArmed
-                  ? 'bg-warning-soft border-warning-border text-warning-bright hover:bg-warning/20 cursor-pointer'
-                  : 'bg-surface-recessed border-border-default text-text-secondary hover:bg-surface-hover hover:text-text-primary cursor-pointer'
-              }`}
-            >
-              <span className="font-medium">
-                Escritura al teclado:{' '}
-                <strong className={writeArmed ? 'text-warning-bright font-semibold' : 'text-text-primary font-medium'}>
-                  {writeArmed ? 'Activada' : 'Desactivada'}
-                </strong>
-              </span>
-              <span
-                aria-hidden="true"
-                className={`w-9 h-5 flex items-center rounded-full p-0.5 transition-colors duration-150 ${
-                  writeArmed ? 'bg-warning' : 'bg-surface-muted border border-border-default'
+          {/* Interruptor de proteccion de escritura (oculto si el driver no declara capacidades) */}
+          {capabilities.length > 0 && (
+            <div className="flex flex-col items-start xl:items-end gap-1.5 shrink-0">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={writeArmed}
+                disabled={!hasHardwareRead || isReadingHardware}
+                onClick={() => {
+                  if (!hasHardwareRead) return;
+                  setAllowHardwareWrite((prev) => !prev);
+                }}
+                title={
+                  hasHardwareRead
+                    ? 'Habilitar o deshabilitar el envio real al dispositivo'
+                    : 'Lee primero el estado actual del dispositivo antes de habilitar escrituras'
+                }
+                className={`inline-flex items-center gap-3 px-3.5 py-2 rounded-[var(--radius-panel)] border text-xs whitespace-nowrap transition-colors duration-150 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-card ${
+                  !hasHardwareRead || isReadingHardware
+                    ? 'bg-surface-recessed border-border-subtle text-text-muted opacity-60 cursor-not-allowed'
+                    : writeArmed
+                    ? 'bg-warning-soft border-warning-border text-warning-bright hover:bg-warning/20 cursor-pointer'
+                    : 'bg-surface-recessed border-border-default text-text-secondary hover:bg-surface-hover hover:text-text-primary cursor-pointer'
                 }`}
               >
+                <span className="font-medium">
+                  Escritura al dispositivo:{' '}
+                  <strong className={writeArmed ? 'text-warning-bright font-semibold' : 'text-text-primary font-medium'}>
+                    {writeArmed ? 'Activada' : 'Desactivada'}
+                  </strong>
+                </span>
                 <span
-                  className={`w-3.5 h-3.5 rounded-full shadow-xs transform transition-transform duration-150 ${
-                    writeArmed ? 'translate-x-4 bg-zinc-950' : 'translate-x-0 bg-text-secondary'
+                  aria-hidden="true"
+                  className={`w-9 h-5 flex items-center rounded-full p-0.5 transition-colors duration-150 ${
+                    writeArmed ? 'bg-warning' : 'bg-surface-muted border border-border-default'
                   }`}
-                />
-              </span>
-            </button>
+                >
+                  <span
+                    className={`w-3.5 h-3.5 rounded-full shadow-xs transform transition-transform duration-150 ${
+                      writeArmed ? 'translate-x-4 bg-zinc-950' : 'translate-x-0 bg-text-secondary'
+                    }`}
+                  />
+                </span>
+              </button>
 
-            {manifest?.id === 'mad60he' && !hasHardwareRead && (
-              <span className="text-[11px] text-warning-bright/90 max-w-xs lg:text-right leading-snug">
-                Envio bloqueado: pulsa &quot;Leer del teclado&quot; para sincronizar el estado real antes de escribir.
-              </span>
-            )}
-          </div>
+              {manifest?.id === 'mad60he' && !hasHardwareRead && (
+                <span className="text-[11px] text-warning-bright/90 max-w-xs xl:text-right leading-snug">
+                  Envio bloqueado: pulsa &quot;Leer del teclado&quot; para sincronizar el estado real antes de escribir.
+                </span>
+              )}
+            </div>
+          )}
         </section>
 
         {/* Capacidades declaradas */}
@@ -810,7 +812,7 @@ export const DeviceView: React.FC<DeviceViewProps> = ({ device, onOpenInLab }) =
                 {isApplying
                   ? 'Procesando...'
                   : writeArmed
-                  ? 'Confirmar y escribir al teclado'
+                  ? 'Confirmar y escribir al dispositivo'
                   : 'Confirmar y guardar en hub'}
               </button>
             </div>
