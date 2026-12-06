@@ -14,6 +14,7 @@ export const DeviceIdMatchSchema = z.object({
 export const ControlInterfaceMatchSchema = z.object({
   usagePage: hexOrNumberSchema,
   usage: hexOrNumberSchema,
+  interface: z.number().int().min(0).optional(),
 });
 
 export const SliderControlSchema = z.object({

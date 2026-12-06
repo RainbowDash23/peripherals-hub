@@ -2,7 +2,7 @@
   "id": "ajazz-aj159-pro",
   "name": "Ajazz AJ159 Pro",
   "category": "mouse",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "devices": [
     {
       "vendorId": "0x3151",
@@ -12,7 +12,37 @@
   ],
   "controlInterface": {
     "usagePage": "0xFFFF",
-    "usage": "0x0001"
+    "usage": "0x0002",
+    "interface": 2
   },
-  "capabilities": []
+  "capabilities": [
+    {
+      "id": "deviceInfo",
+      "label": "Informacion del dispositivo",
+      "description": "Version de firmware (0x80) e identificador de hardware (0x8F) leidos de la interfaz 2.",
+      "primitive": "readonly",
+      "preset": "mouseDeviceInfo"
+    },
+    {
+      "id": "dpiStages",
+      "label": "Etapas DPI",
+      "description": "Resolucion X/Y, etapa activa y color RGB asignado por etapa (0xD4).",
+      "primitive": "readonly",
+      "preset": "mouseDpiStages"
+    },
+    {
+      "id": "pollingRate",
+      "label": "Frecuencia de sondeo y ajustes",
+      "description": "Frecuencia de sondeo verificada (1000 Hz / 500 Hz) y campos sin interpretar (0xD3).",
+      "primitive": "readonly",
+      "preset": "mousePollingRate"
+    },
+    {
+      "id": "buttons",
+      "label": "Asignacion de botones",
+      "description": "Botones principales y laterales verificados (0xD0); entradas adicionales en formato crudo.",
+      "primitive": "readonly",
+      "preset": "mouseButtons"
+    }
+  ]
 }

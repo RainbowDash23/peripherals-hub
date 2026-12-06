@@ -79,16 +79,24 @@ export const DeviceView: React.FC<DeviceViewProps> = ({ device, onOpenInLab }) =
 
     if (announce) {
       const readTs = typeof values['readAt'] === 'number' ? values['readAt'] : Date.now();
-      const ver = typeof values['protocolVersion'] === 'string' ? `v${values['protocolVersion']}` : '';
-      const db = values['deadBand'] as { topRaw?: number; bottomRaw?: number } | null | undefined;
-      const dbDesc =
-        db && typeof db.topRaw === 'number' && typeof db.bottomRaw === 'number'
-          ? `, zona muerta ${(db.topRaw / 100).toFixed(2)}/${(db.bottomRaw / 100).toFixed(2)} mm`
-          : '';
-      setStatusMessage({
-        type: 'success',
-        text: `Configuracion leida del teclado a las ${formatTime(readTs)}${ver ? ` (${ver}${dbDesc})` : ''}.`,
-      });
+      if (manifest?.id === 'ajazz-aj159-pro') {
+        const fw = typeof values['firmwareVersion'] === 'string' ? ` (FW v${values['firmwareVersion']})` : '';
+        setStatusMessage({
+          type: 'success',
+          text: `Configuracion leida del mouse a las ${formatTime(readTs)}${fw}.`,
+        });
+      } else {
+        const ver = typeof values['protocolVersion'] === 'string' ? `v${values['protocolVersion']}` : '';
+        const db = values['deadBand'] as { topRaw?: number; bottomRaw?: number } | null | undefined;
+        const dbDesc =
+          db && typeof db.topRaw === 'number' && typeof db.bottomRaw === 'number'
+            ? `, zona muerta ${(db.topRaw / 100).toFixed(2)}/${(db.bottomRaw / 100).toFixed(2)} mm`
+            : '';
+        setStatusMessage({
+          type: 'success',
+          text: `Configuracion leida del teclado a las ${formatTime(readTs)}${ver ? ` (${ver}${dbDesc})` : ''}.`,
+        });
+      }
     }
   };
 
@@ -120,7 +128,8 @@ export const DeviceView: React.FC<DeviceViewProps> = ({ device, onOpenInLab }) =
           }
         }
 
-        if (manifest.id === 'mad60he' && device.controlPath && !alreadyRead) {
+        const supportsAutoHardwareRead = manifest.id === 'mad60he' || manifest.id === 'ajazz-aj159-pro';
+        if (supportsAutoHardwareRead && device.controlPath && !alreadyRead) {
           setIsReadingHardware(true);
           try {
             const hwState = await window.peripheralsHub!.readHardwareProfile(manifest.id);
@@ -135,7 +144,10 @@ export const DeviceView: React.FC<DeviceViewProps> = ({ device, onOpenInLab }) =
             setAllowHardwareWrite(false);
             setStatusMessage({
               type: 'error',
-              text: `No se pudo leer automaticamente del teclado: ${msg}. Cierra la web oficial si esta abierta y pulsa "Leer del teclado".`,
+              text:
+                manifest.id === 'ajazz-aj159-pro'
+                  ? `No se pudo leer automaticamente del mouse: ${msg}. Pulsa "Leer del mouse" para reintentar.`
+                  : `No se pudo leer automaticamente del teclado: ${msg}. Cierra la web oficial si esta abierta y pulsa "Leer del teclado".`,
             });
           } finally {
             if (isMounted) {
@@ -167,7 +179,10 @@ export const DeviceView: React.FC<DeviceViewProps> = ({ device, onOpenInLab }) =
       const msg = err instanceof Error ? err.message : String(err);
       setStatusMessage({
         type: 'error',
-        text: `Error al leer del teclado: ${msg}. Si la web del fabricante esta abierta, cierrala y vuelve a intentar.`,
+        text:
+          manifest.id === 'ajazz-aj159-pro'
+            ? `Error al leer del mouse: ${msg}. Verifica que el mouse este conectado por cable y vuelve a intentar.`
+            : `Error al leer del teclado: ${msg}. Si la web del fabricante esta abierta, cierrala y vuelve a intentar.`,
       });
     } finally {
       setIsReadingHardware(false);
@@ -311,8 +326,10 @@ export const DeviceView: React.FC<DeviceViewProps> = ({ device, onOpenInLab }) =
     }
   };
 
-  const hasUnsavedChanges = JSON.stringify(driverValues) !== JSON.stringify(initialValues);
-  const writeArmed = allowHardwareWrite && hasHardwareRead;
+  const hasWritableCapabilities = capabilities.some((cap) => cap.primitive !== 'readonly');
+  const isReadOnlyDevice = capabilities.length > 0 && !hasWritableCapabilities;
+  const hasUnsavedChanges = hasWritableCapabilities && JSON.stringify(driverValues) !== JSON.stringify(initialValues);
+  const writeArmed = hasWritableCapabilities && allowHardwareWrite && hasHardwareRead;
 
   const secondaryBtnClass =
     'inline-flex items-center gap-1.5 h-8 px-3 rounded-[var(--radius-control)] bg-surface-elevated border border-border-default hover:bg-surface-hover hover:border-border-strong text-text-primary text-xs font-medium whitespace-nowrap transition-colors duration-150 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base';
@@ -386,15 +403,33 @@ export const DeviceView: React.FC<DeviceViewProps> = ({ device, onOpenInLab }) =
               </>
             )}
 
-            <button
-              type="button"
-              onClick={handleImportCapture}
-              title="Cargar valores de teclas desde una captura JSON"
-              className={secondaryBtnClass}
-            >
-              <FolderOpen aria-hidden="true" className="w-3.5 h-3.5 text-text-secondary" />
-              Importar captura
-            </button>
+            {manifest?.id === 'ajazz-aj159-pro' && (
+              <button
+                type="button"
+                disabled={!device.controlPath || isReadingHardware}
+                onClick={handleReadFromKeyboard}
+                title="Leer configuracion actual directamente del mouse (solo lectura, sin escribir)"
+                className={secondaryBtnClass}
+              >
+                <RefreshCw
+                  aria-hidden="true"
+                  className={`w-3.5 h-3.5 ${isReadingHardware ? 'animate-spin text-accent-bright' : 'text-text-secondary'}`}
+                />
+                {isReadingHardware ? 'Leyendo...' : 'Leer del mouse'}
+              </button>
+            )}
+
+            {manifest?.id === 'mad60he' && (
+              <button
+                type="button"
+                onClick={handleImportCapture}
+                title="Cargar valores de teclas desde una captura JSON"
+                className={secondaryBtnClass}
+              >
+                <FolderOpen aria-hidden="true" className="w-3.5 h-3.5 text-text-secondary" />
+                Importar captura
+              </button>
+            )}
 
             <button
               type="button"
@@ -475,13 +510,29 @@ export const DeviceView: React.FC<DeviceViewProps> = ({ device, onOpenInLab }) =
                 }`}
               >
                 <Shield aria-hidden="true" className="w-3 h-3" />
-                {lastSentAt ? `Enviado al dispositivo (${formatTime(lastSentAt)})` : 'Solo local en el hub'}
+                {isReadOnlyDevice
+                  ? 'Modo solo lectura'
+                  : lastSentAt
+                  ? `Enviado al dispositivo (${formatTime(lastSentAt)})`
+                  : 'Solo local en el hub'}
               </span>
 
               {driverValues['source'] === 'keyboard' && (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-accent-soft text-accent-bright border border-accent-border">
                   <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-accent" />
                   Leido del teclado
+                  {typeof driverValues['readAt'] === 'number' && (
+                    <span className="font-mono tabular-nums text-[11px] opacity-85">
+                      {formatDateTime(driverValues['readAt'] as number)}
+                    </span>
+                  )}
+                </span>
+              )}
+
+              {driverValues['source'] === 'mouse' && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-accent-soft text-accent-bright border border-accent-border">
+                  <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-accent" />
+                  Leido del mouse
                   {typeof driverValues['readAt'] === 'number' && (
                     <span className="font-mono tabular-nums text-[11px] opacity-85">
                       {formatDateTime(driverValues['readAt'] as number)}
@@ -519,20 +570,23 @@ export const DeviceView: React.FC<DeviceViewProps> = ({ device, onOpenInLab }) =
                 </span>
               )}
 
-              {hasUnsavedChanges ? (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-warning-soft text-warning-bright border border-warning-border">
-                  <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-warning" />
-                  Cambios pendientes
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs text-text-muted bg-surface-recessed border border-border-subtle">
-                  Sin cambios pendientes
-                </span>
-              )}
+              {!isReadOnlyDevice &&
+                (hasUnsavedChanges ? (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-warning-soft text-warning-bright border border-warning-border">
+                    <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-warning" />
+                    Cambios pendientes
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs text-text-muted bg-surface-recessed border border-border-subtle">
+                    Sin cambios pendientes
+                  </span>
+                ))}
             </div>
 
             <p className="text-xs text-text-secondary leading-relaxed max-w-3xl">
-              {lastSentAt
+              {isReadOnlyDevice
+                ? 'Este driver opera en modo solo lectura: consulta el estado actual del mouse sin enviar comandos de escritura.'
+                : lastSentAt
                 ? `Perfil transmitido y verificado por eco en el dispositivo a las ${formatTime(lastSentAt)}. Las ediciones posteriores se mantienen en borrador hasta guardar o aplicar.`
                 : 'El perfil actual permanece exclusivamente en el hub. Ningun parametro se envia al dispositivo sin confirmacion explicita.'}
               {driverValues['source'] === 'imported-file' && typeof driverValues['importedFileName'] === 'string'
@@ -545,8 +599,8 @@ export const DeviceView: React.FC<DeviceViewProps> = ({ device, onOpenInLab }) =
             </p>
           </div>
 
-          {/* Interruptor de proteccion de escritura (oculto si el driver no declara capacidades) */}
-          {capabilities.length > 0 && (
+          {/* Interruptor de proteccion de escritura (oculto si el driver no declara capacidades escribibles) */}
+          {hasWritableCapabilities && (
             <div className="flex flex-col items-start xl:items-end gap-1.5 shrink-0">
               <button
                 type="button"
@@ -618,8 +672,11 @@ export const DeviceView: React.FC<DeviceViewProps> = ({ device, onOpenInLab }) =
                 const val = driverValues[cap.id] ?? (cap.id === 'analogMatrix' ? driverValues['keys'] : undefined);
                 const savedVal = initialValues[cap.id] ?? (cap.id === 'analogMatrix' ? initialValues['keys'] : undefined);
                 const lastSentVal = lastSentValues[cap.id] ?? (cap.id === 'analogMatrix' ? lastSentValues['keys'] : undefined);
+                const isFullWidthCap =
+                  cap.primitive === 'key-matrix' ||
+                  (cap.primitive === 'readonly' && Boolean(cap.preset?.startsWith('mouse')));
                 return (
-                  <div key={cap.id} className={cap.primitive === 'key-matrix' ? 'w-full' : 'max-w-2xl'}>
+                  <div key={cap.id} className={isFullWidthCap ? 'w-full' : 'max-w-2xl'}>
                     <DynamicControl
                       capability={cap}
                       value={val}

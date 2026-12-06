@@ -174,9 +174,13 @@ export class DeviceManager extends EventEmitter {
           if (matchesDevice) {
             const targetUsagePage = normalizeId(manifest.controlInterface.usagePage);
             const targetUsage = normalizeId(manifest.controlInterface.usage);
+            const targetInterface = manifest.controlInterface.interface;
 
             const matchingEndpoint = endpoints.find(
-              (ep) => ep.usagePage === targetUsagePage && ep.usage === targetUsage
+              (ep) =>
+                ep.usagePage === targetUsagePage &&
+                ep.usage === targetUsage &&
+                (targetInterface === undefined || ep.interface === targetInterface)
             );
 
             if (matchingEndpoint) {

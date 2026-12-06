@@ -86,12 +86,12 @@ export interface DeviceIdMatch {
 }
 
 /**
- * Interfaz de control HID. Identificada estrictamente por usagePage y usage.
- * No depende del indice de interfaz de Windows.
+ * Interfaz de control HID. Identificada por usagePage, usage y opcionalmente indice de interfaz.
  */
 export interface ControlInterfaceMatch {
   readonly usagePage: number | string;
   readonly usage: number | string;
+  readonly interface?: number;
 }
 
 export interface DriverManifest {

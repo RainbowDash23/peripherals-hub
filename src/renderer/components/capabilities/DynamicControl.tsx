@@ -1,6 +1,7 @@
 import React from 'react';
 import type { CapabilityDescriptor } from '../../../core/drivers/types.js';
 import { KeyMatrixControl } from './KeyMatrixControl.js';
+import { isMouseReadonlyPreset, MouseReadonlyControl } from './MouseReadonlyControl.js';
 
 interface DynamicControlProps {
   readonly capability: CapabilityDescriptor;
@@ -36,6 +37,18 @@ export const DynamicControl: React.FC<DynamicControlProps> = ({
         keyLabels={keyLabels}
         disabled={disabled}
         onChange={onChange}
+      />
+    );
+  }
+
+  // Tarjetas dedicadas de solo lectura para mouse (Ajazz AJ159 Pro Fase M1)
+  if (primitive === 'readonly' && isMouseReadonlyPreset(capability.preset)) {
+    return (
+      <MouseReadonlyControl
+        preset={capability.preset}
+        label={label}
+        description={description}
+        value={value}
       />
     );
   }
